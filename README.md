@@ -709,7 +709,7 @@ Non. Ce sont des **affichages**. Toutes les décisions sont prises par les agent
 
 | | |
 |---|---|
-| **Réalisé par** |Safa Douma / Farah Ghazoinie / Siwar Mrayhi  |
+| **Réalisé par** |Safa Douma / Farah Ghazouani / Siwar Mrayhi  |
 | **Cadre** | TP3 — Intelligence Artificielle Distribuée (IAD) |
 
 - Code du projet : usage pédagogique
