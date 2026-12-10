@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant U as Fenêtre Swing
+    participant M as ParkingManagerAgent
+    participant C as CarAgent
+    participant S as ParkingSpotAgent (×10)
+    participant P as PaymentAgent
+    U->>M: GuiEvent « Ajouter une voiture »
+    M->>C: création de l'agent car-N
+    C->>M: REQUEST demande-place
+    M->>S: CFP (Contract Net) : « qui est libre ? »
+    S-->>M: PROPOSE (distance) ou REFUSE (occupée)
+    M->>S: ACCEPT_PROPOSAL (la plus proche) / REJECT_PROPOSAL
+    S-->>M: INFORM réservée + INFORM etat-place
+    M-->>C: INFORM « place-3 » (ou REFUSE « complet »)
+    C->>S: REQUEST stationner
+    S-->>C: INFORM garée (+ INFORM etat-place au manager : ROUGE)
+    U->>M: GuiEvent « Quitter le parking »
+    M->>C: REQUEST depart
+    C->>P: REQUEST prix (minutes)
+    P-->>C: INFORM prix
+    C->>S: REQUEST depart
+    S-->>C: INFORM libérée (+ INFORM etat-place au manager : VERT)
+    C->>M: INFORM paiement (place, minutes, prix)

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking — Projet, technologies et architectures</title>
+<style>
+  :root { --violet:#5b4be0; --nuit:#22245a; --texte:#1b1d3a; --doux:#5d6283; --fond:#eef0fa; --bord:#e3e5f2;
+          --bleu:#3b6ff5; --vert:#22a447; --orange:#f26b2a; --rose:#c2185b; --ia:#7c3aed; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--fond); color:var(--texte); font:16.5px/1.62 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  header.hero { background:linear-gradient(135deg, var(--nuit), #3a3da8 60%, #5b4be0); color:#fff; padding:46px 24px 40px; }
+  .wrap { max-width:1120px; margin:0 auto; }
+  .hero h1 { margin:0; font-size:40px; line-height:1.15; letter-spacing:-.01em; }
+  .hero p { margin:12px 0 0; font-size:18.5px; opacity:.9; max-width:780px; }
+  .badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+  .badges span { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); border-radius:20px; padding:4px 12px; font-size:14px; }
+  nav { position:sticky; top:0; z-index:5; background:rgba(255,255,255,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--bord); }
+  nav .wrap { display:flex; gap:4px; overflow-x:auto; padding:8px 16px; }
+  nav a { white-space:nowrap; color:var(--doux); text-decoration:none; padding:6px 12px; border-radius:10px; font-size:14.5px; font-weight:600; }
+  nav a:hover { background:#ece8fd; color:var(--violet); }
+  main { padding:8px 16px 60px; }
+  section { margin-top:34px; }
+  h2 { font-size:28px; margin:0 0 6px; }
+  h2 .num { color:var(--violet); margin-right:8px; }
+  .chapeau { color:var(--doux); margin:0 0 18px; font-size:17px; max-width:820px; }
+  h3 { font-size:19px; margin:26px 0 10px; }
+  .carte { background:#fff; border-radius:18px; box-shadow:0 6px 24px rgba(40,45,110,.07); padding:20px 22px; }
+  .grille { display:grid; gap:14px; }
+  .g2 { grid-template-columns:repeat(2, minmax(0,1fr)); } .g3 { grid-template-columns:repeat(3, minmax(0,1fr)); } .g4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  @media (max-width: 900px) { .g2, .g3, .g4 { grid-template-columns:1fr; } .hero h1 { font-size:30px; } }
+  .agent { border-top:5px solid var(--c); }
+  .agent h4 { margin:0 0 4px; font-size:17.5px; }
+  .agent .role { color:var(--c); font-weight:700; font-size:13.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .agent p { margin:8px 0 0; font-size:15px; color:#33365a; }
+  .tech { display:flex; gap:14px; align-items:flex-start; }
+  .tech .ico { flex:0 0 46px; height:46px; border-radius:12px; display:grid; place-items:center; font-size:24px; background:#f2f0fe; }
+  .tech h4 { margin:0; font-size:16.5px; }
+  .tech p { margin:3px 0 0; font-size:14.5px; color:var(--doux); }
+  .tech .ou { font-size:12.5px; color:var(--violet); font-weight:600; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { font-family:"Segoe UI", system-ui, Arial, sans-serif; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--bord); vertical-align:top; }
+  th { background:#f5f6fb; font-size:13.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--doux); }
+  td.num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  code, pre { font-family:Consolas, "Cascadia Code", "Courier New", monospace; }
+  code { background:#f2f0fe; color:#3b2fb0; padding:1px 6px; border-radius:6px; font-size:.92em; }
+  pre { background:#151833; color:#e6e8ff; border-radius:14px; padding:16px 18px; overflow-x:auto; font-size:14.5px; line-height:1.55; margin:10px 0; }
+  pre .c { color:#8f95c9; } pre .k { color:#ffd479; }
+  .perf { display:inline-block; color:#fff; border-radius:6px; padding:0 8px; font-size:12.5px; font-weight:700; }
+  .note { border-left:4px solid var(--violet); background:#f5f3ff; padding:12px 16px; border-radius:0 12px 12px 0; margin:14px 0; font-size:15.5px; }
+  .note.warn { border-color:#e0a800; background:#fff8e1; }
+  .etapes { counter-reset:e; list-style:none; padding:0; margin:0; }
+  .etapes li { counter-increment:e; position:relative; padding:0 0 14px 46px; }
+  .etapes li::before { content:counter(e); position:absolute; left:0; top:0; width:32px; height:32px; border-radius:50%; background:var(--violet); color:#fff; display:grid; place-items:center; font-weight:700; }
+  .etapes li b { display:block; }
+  .legende { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13.5px; color:var(--doux); margin-top:10px; }
+  .legende i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  footer { text-align:center; color:var(--doux); font-size:14px; padding:30px 16px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>🚗 Smart Parking — système multi-agent intelligent</h1>
+    <p>Un parking de 10 places géré par des agents JADE qui négocient entre eux, avec un assistant IA qui comprend les demandes en français,
+       un calcul de trajets A* et une base de connaissances (RAG) sur les règles, les tarifs et les services.</p>
+    <div class="badges">
+      <span>Java 11+</span><span>JADE 4.6</span><span>FIPA-ACL</span><span>Contract Net</span><span>LLM (optionnel)</span>
+      <span>RAG TF-IDF</span><span>A*</span><span>Java Swing</span><span>Three.js</span><span>TP3 — IAD</span>
+    </div>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#projet">1. Le projet</a><a href="#agents">2. Agents et modules</a><a href="#techs">3. Technologies</a>
+  <a href="#metier">4. Architecture métier</a><a href="#technique">5. Architecture technique</a>
+  <a href="#scenario">6. Un scénario complet</a><a href="#zoom">7. A*, RAG, LLM</a><a href="#lancer">8. Lancer le projet</a>
+</div></nav>
+
+<main class="wrap">
+
+<!-- =============================================================== 1 -->
+<section id="projet">
+  <h2><span class="num">1.</span>Le projet en bref</h2>
+  <p class="chapeau">Le conducteur dit ce qu'il veut, en français. Les agents s'occupent du reste : comprendre la demande,
+     trouver la meilleure place, calculer le trajet, garer la voiture et encaisser.</p>
+  <div class="grille g3">
+    <div class="carte"><h4 style="margin:0 0 6px">❓ Le problème</h4>
+      <p style="margin:0;font-size:15.5px">Dans un parking, chaque conducteur a des besoins différents : une borne de recharge, une place PMR, de l'ombre,
+      une sortie rapide ou le prix le plus bas. Attribuer « la première place libre » ne suffit pas.</p></div>
+    <div class="carte"><h4 style="margin:0 0 6px">💡 La solution</h4>
+      <p style="margin:0;font-size:15.5px">Un <b>système multi-agent</b> : chaque place est un agent qui fait une offre (Contract Net) selon les préférences.
+      Le gestionnaire choisit la meilleure offre, le PathFinder A* calcule le trajet et la caisse calcule le prix selon le type de place.</p></div>
+    <div class="carte"><h4 style="margin:0 0 6px">🤖 L'intelligence</h4>
+      <p style="margin:0;font-size:15.5px">Le <b>LLMManagerAgent</b> comprend une phrase comme « une place électrique près de la sortie pour 2 h ».
+      Il s'appuie sur un <b>RAG</b> (règlement, tarifs, services) et sur un LLM s'il est configuré ; sinon il raisonne avec des règles.</p></div>
+  </div>
+</section>
+
+<!-- =============================================================== 2 -->
+<section id="agents">
+  <h2><span class="num">2.</span>Les agents et les modules</h2>
+  <p class="chapeau">Cinq types d'agents JADE communiquent uniquement par messages FIPA-ACL. Deux modules Java (PathFinder et RAG) leur rendent service.</p>
+  <div class="grille g3">
+    <div class="carte agent" style="--c:#7c3aed"><span class="role">Agent · ×1 · « assistant »</span><h4>🤖 LLMManagerAgent</h4>
+      <p>Comprend les demandes et raisonne sur les préférences : type de place, critère (proche de l'entrée, de la sortie, moins chère) et durée.
+      Il consulte le RAG, classe les places compatibles, estime le prix et explique son raisonnement. Il ne réserve jamais lui-même : il le demande au manager.</p></div>
+    <div class="carte agent" style="--c:#f26b2a"><span class="role">Agent · ×1 · « manager »</span><h4>⚙️ ParkingManagerAgent</h4>
+      <p>Gère réellement les places et les réservations. Il lance le Contract Net avec les préférences, retient la meilleure offre,
+      demande le trajet au PathFinder, guide la voiture et fait le lien avec les interfaces (GuiEvent, API web).</p></div>
+    <div class="carte agent" style="--c:#22a447"><span class="role">Agent · ×10 · « place-1 » à « place-10 »</span><h4>🅿️ ParkingSpotAgent</h4>
+      <p>Une place, avec son type (standard, PMR, électrique, couverte). Elle répond aux appels d'offres par un coût,
+      ou refuse si elle est prise (ou si c'est une place PMR pour une demande non PMR).</p></div>
+    <div class="carte agent" style="--c:#3b6ff5"><span class="role">Agent · ×n · « car-1 », « car-2 »…</span><h4>🚗 CarAgent</h4>
+      <p>Une voiture créée avec ses préférences. Elle demande une place, suit le trajet A*, se gare,
+      puis demande son prix à la caisse, paie et disparaît.</p></div>
+    <div class="carte agent" style="--c:#5b4be0"><span class="role">Agent · ×1 · « payment »</span><h4>💰 PaymentAgent</h4>
+      <p>La caisse : prix par quart d'heure commencé, selon le type de place (0,250 à 0,750 DT). Elle publie aussi la grille tarifaire.</p></div>
+    <div class="carte agent" style="--c:#c2185b"><span class="role">Modules Java (pas des agents)</span><h4>🧭 PathFinder A* · 📚 RAG</h4>
+      <p><b>PathFinder</b> : calcule les trajets entrée → place → sortie sur une grille 7×15 en évitant piliers et travaux.
+      <b>RAG</b> : retrouve les passages utiles dans 4 documents (règlement, tarifs, services, fonctionnement).</p></div>
+  </div>
+</section>
+
+<!-- =============================================================== 3 -->
+<section id="techs">
+  <h2><span class="num">3.</span>Les technologies utilisées</h2>
+  <p class="chapeau">Aucune bibliothèque externe en dehors de JADE et de Three.js : le client LLM, le JSON, le RAG et l'A* sont écrits en Java pur, pour rester lisibles.</p>
+  <div class="grille g2">
+    <div class="carte tech"><div class="ico">☕</div><div><h4>Java 11+</h4><p>Langage de tout le projet : agents, modèle, IA, interfaces.</p><span class="ou">src/smartparking/**</span></div></div>
+    <div class="carte tech"><div class="ico">🧩</div><div><h4>JADE 4.6</h4><p>Plateforme multi-agent : conteneur, AMS, DF (pages jaunes), behaviours (Cyclic, OneShot, Ticker, Threaded), GuiAgent.</p><span class="ou">lib/jade.jar</span></div></div>
+    <div class="carte tech"><div class="ico">✉️</div><div><h4>FIPA-ACL</h4><p>Langage des messages : REQUEST, INFORM, CFP, PROPOSE, ACCEPT/REJECT_PROPOSAL, REFUSE, AGREE, QUERY_REF, FAILURE.</p><span class="ou">ACLMessage, MessageTemplate, conversation-id</span></div></div>
+    <div class="carte tech"><div class="ico">🤝</div><div><h4>Contract Net Protocol</h4><p>Négociation d'une place : appel d'offres du manager, offres des places, choix du plus petit coût.</p><span class="ou">ContractNetInitiator / ContractNetResponder</span></div></div>
+    <div class="carte tech"><div class="ico">🧠</div><div><h4>LLM compatible OpenAI (optionnel)</h4><p>Groq (<code>openai/gpt-oss-20b</code> par défaut) ou Ollama en local, avec <i>tool calling</i> et une boucle ReAct. Sans clé : réponses par règles.</p><span class="ou">llm/OpenAiCompatibleClient, AgenticLoop, Tool</span></div></div>
+    <div class="carte tech"><div class="ico">📚</div><div><h4>RAG (TF-IDF + cosinus)</h4><p>Les documents Markdown sont découpés en passages, indexés en TF-IDF ; la question est comparée par similarité cosinus.</p><span class="ou">llm/KnowledgeBase, src/knowledge/*.md</span></div></div>
+    <div class="carte tech"><div class="ico">🧭</div><div><h4>Algorithme A*</h4><p>Plus court chemin sur une grille, heuristique de Manhattan, file de priorité, 4 voisins.</p><span class="ou">model/PathFinder, model/PlanParking</span></div></div>
+    <div class="carte tech"><div class="ico">🖥️</div><div><h4>Java Swing + Java2D</h4><p>Tableau de bord dessiné à la main : plan du parking, trajet A*, page « AI Assistant », réservations, statistiques.</p><span class="ou">gui/ParkingFrame, ParkingLotPanel, AssistantPanel</span></div></div>
+    <div class="carte tech"><div class="ico">🌐</div><div><h4>HttpServer (JDK) + Three.js</h4><p>Petite API JSON (<code>/api/etat</code>, <code>/api/ajouter</code>, <code>/api/quitter</code>, <code>/api/question</code>) et vue 3D animée dans le navigateur.</p><span class="ou">web/Web3DServer, src/web/app.js</span></div></div>
+    <div class="carte tech"><div class="ico">📐</div><div><h4>SVG + JavaScript</h4><p>Page « architecture dynamique » : chaque ligne du journal des agents devient un message animé entre les nœuds.</p><span class="ou">src/web/architecture.html</span></div></div>
+  </div>
+</section>
+
+<!-- =============================================================== 4 -->
+<section id="metier">
+  <h2><span class="num">4.</span>Architecture métier</h2>
+  <p class="chapeau">Ce que fait le parking, vu par un gestionnaire, sans parler de code : les acteurs, les objets du métier,
+     le processus d'un stationnement et les règles de gestion.</p>
+
+  <h3>4.1 Les acteurs et les objets du métier</h3>
+  <div class="carte">
+    <svg viewBox="0 0 1060 470" role="img" aria-label="Modèle du domaine : conducteur, demande, préférences, réservation, place, trajet, paiement, règlement">
+      <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5d6283"/></marker></defs>
+      <g font-size="14" fill="#1b1d3a">
+        <!-- acteurs -->
+        <g><circle cx="70" cy="90" r="18" fill="#3b6ff5"/><rect x="52" y="112" width="36" height="40" rx="12" fill="#3b6ff5"/>
+          <text x="70" y="178" text-anchor="middle" font-weight="700">Conducteur</text></g>
+        <g><circle cx="70" cy="340" r="18" fill="#f26b2a"/><rect x="52" y="362" width="36" height="40" rx="12" fill="#f26b2a"/>
+          <text x="70" y="428" text-anchor="middle" font-weight="700">Gestionnaire</text></g>
+        <!-- objets -->
+        <g><rect x="180" y="62" width="200" height="96" rx="14" fill="#f2f0fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="280" y="88" text-anchor="middle" font-weight="700">Demande</text>
+          <text x="280" y="112" text-anchor="middle" font-size="13" fill="#5d6283">phrase en français</text>
+          <text x="280" y="132" text-anchor="middle" font-size="13" fill="#5d6283">intention : réserver, prix,</text>
+          <text x="280" y="148" text-anchor="middle" font-size="13" fill="#5d6283">disponibilité, information</text></g>
+        <g><rect x="440" y="40" width="210" height="140" rx="14" fill="#f2f0fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="545" y="66" text-anchor="middle" font-weight="700">Préférences</text>
+          <text x="545" y="92" text-anchor="middle" font-size="13" fill="#5d6283">type : standard, PMR,</text>
+          <text x="545" y="110" text-anchor="middle" font-size="13" fill="#5d6283">électrique, couverte</text>
+          <text x="545" y="132" text-anchor="middle" font-size="13" fill="#5d6283">critère : proche entrée,</text>
+          <text x="545" y="150" text-anchor="middle" font-size="13" fill="#5d6283">proche sortie, moins chère</text>
+          <text x="545" y="170" text-anchor="middle" font-size="13" fill="#5d6283">durée (min)</text></g>
+        <g><rect x="440" y="240" width="210" height="110" rx="14" fill="#fff3ea" stroke="#f26b2a" stroke-width="2"/>
+          <text x="545" y="266" text-anchor="middle" font-weight="700">Réservation</text>
+          <text x="545" y="292" text-anchor="middle" font-size="13" fill="#5d6283">voiture · place · heure</text>
+          <text x="545" y="312" text-anchor="middle" font-size="13" fill="#5d6283">statut : réservée → garée</text>
+          <text x="545" y="332" text-anchor="middle" font-size="13" fill="#5d6283">→ partie</text></g>
+        <g><rect x="740" y="40" width="200" height="140" rx="14" fill="#e9f8ee" stroke="#22a447" stroke-width="2"/>
+          <text x="840" y="66" text-anchor="middle" font-weight="700">Place (×10)</text>
+          <text x="840" y="92" text-anchor="middle" font-size="13" fill="#5d6283">numéro P1…P10</text>
+          <text x="840" y="112" text-anchor="middle" font-size="13" fill="#5d6283">type + tarif</text>
+          <text x="840" y="132" text-anchor="middle" font-size="13" fill="#5d6283">libre / réservée / occupée</text>
+          <text x="840" y="152" text-anchor="middle" font-size="13" fill="#5d6283">case sur le plan</text></g>
+        <g><rect x="740" y="240" width="200" height="110" rx="14" fill="#fde7f0" stroke="#c2185b" stroke-width="2"/>
+          <text x="840" y="266" text-anchor="middle" font-weight="700">Trajet</text>
+          <text x="840" y="292" text-anchor="middle" font-size="13" fill="#5d6283">aller : entrée → place</text>
+          <text x="840" y="312" text-anchor="middle" font-size="13" fill="#5d6283">retour : place → sortie</text>
+          <text x="840" y="332" text-anchor="middle" font-size="13" fill="#5d6283">liste de cases (A*)</text></g>
+        <g><rect x="180" y="300" width="200" height="110" rx="14" fill="#efedfd" stroke="#5b4be0" stroke-width="2"/>
+          <text x="280" y="326" text-anchor="middle" font-weight="700">Paiement</text>
+          <text x="280" y="352" text-anchor="middle" font-size="13" fill="#5d6283">durée réelle</text>
+          <text x="280" y="372" text-anchor="middle" font-size="13" fill="#5d6283">quarts d'heure × tarif</text>
+          <text x="280" y="392" text-anchor="middle" font-size="13" fill="#5d6283">du type de place</text></g>
+        <g><rect x="440" y="400" width="500" height="54" rx="14" fill="#fff8e1" stroke="#e0a800" stroke-width="2"/>
+          <text x="690" y="424" text-anchor="middle" font-weight="700">📚 Règlement · Tarifs · Services (base de connaissances)</text>
+          <text x="690" y="443" text-anchor="middle" font-size="13" fill="#5d6283">consultée pour répondre et pour appliquer les règles</text></g>
+        <!-- relations -->
+        <g stroke="#5d6283" stroke-width="2" fill="none">
+          <path d="M92 110 L178 110" marker-end="url(#fl)"/>
+          <path d="M380 110 L438 110" marker-end="url(#fl)"/>
+          <path d="M545 180 L545 238" marker-end="url(#fl)"/>
+          <path d="M650 110 L738 110" marker-end="url(#fl)"/>
+          <path d="M650 295 L738 120" marker-end="url(#fl)"/>
+          <path d="M840 180 L840 238" marker-end="url(#fl)"/>
+          <path d="M440 330 L382 350" marker-end="url(#fl)"/>
+          <path d="M92 370 L178 360" marker-end="url(#fl)"/>
+        </g>
+        <g font-size="12.5" fill="#5d6283" font-style="italic">
+          <text x="135" y="102" text-anchor="middle">exprime</text>
+          <text x="409" y="102" text-anchor="middle">contient</text>
+          <text x="552" y="214">donne</text>
+          <text x="694" y="102" text-anchor="middle">filtrent</text>
+          <text x="700" y="215" text-anchor="middle">concerne</text>
+          <text x="848" y="214">a un</text>
+          <text x="410" y="354" text-anchor="middle">produit</text>
+          <text x="135" y="392" text-anchor="middle">encaisse</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <h3>4.2 Le processus métier d'un stationnement</h3>
+  <div class="carte">
+    <svg viewBox="0 0 1060 210" role="img" aria-label="Processus : demander, comprendre, attribuer, guider, stationner, partir, payer">
+      <g font-size="14">
+        <g transform="translate(10,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#7c3aed"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">1. Demander</text><text x="76" y="64" text-anchor="middle" fill="#ece8fd" font-size="12">en français</text></g>
+        <g transform="translate(155,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#7c3aed"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">2. Comprendre</text><text x="76" y="64" text-anchor="middle" fill="#ece8fd" font-size="12">préférences + RAG</text></g>
+        <g transform="translate(300,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#f26b2a"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">3. Attribuer</text><text x="76" y="64" text-anchor="middle" fill="#fff3ea" font-size="12">Contract Net</text></g>
+        <g transform="translate(445,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#c2185b"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">4. Guider</text><text x="76" y="64" text-anchor="middle" fill="#fde7f0" font-size="12">trajet A*</text></g>
+        <g transform="translate(590,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#22a447"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">5. Stationner</text><text x="76" y="64" text-anchor="middle" fill="#e9f8ee" font-size="12">place occupée</text></g>
+        <g transform="translate(735,40)">
+          <path d="M0 0 H130 L152 50 L130 100 H0 L22 50 Z" fill="#3b6ff5"/><text x="76" y="44" text-anchor="middle" fill="#fff" font-weight="700">6. Partir</text><text x="76" y="64" text-anchor="middle" fill="#e3ecfd" font-size="12">trajet vers la sortie</text></g>
+        <g transform="translate(880,40)">
+          <path d="M0 0 H150 L170 50 L150 100 H0 L22 50 Z" fill="#5b4be0"/><text x="86" y="44" text-anchor="middle" fill="#fff" font-weight="700">7. Payer</text><text x="86" y="64" text-anchor="middle" fill="#efedfd" font-size="12">selon le type</text></g>
+      </g>
+      <g font-size="12.5" fill="#5d6283">
+        <text x="10" y="172">Responsables : 1–2 LLMManagerAgent · 3 ParkingManagerAgent + ParkingSpotAgent · 4 PathFinder · 5–6 CarAgent + place · 7 PaymentAgent</text>
+        <text x="10" y="194">Exception : aucune place compatible → refus « complet » expliqué au conducteur (la voiture repart).</text>
+      </g>
+    </svg>
+  </div>
+
+  <h3>4.3 Les règles de gestion</h3>
+  <div class="grille g2">
+    <div class="carte">
+      <table>
+        <thead><tr><th>Type de place</th><th>Places</th><th class="num">Prix / ¼ h</th><th class="num">Prix / heure</th></tr></thead>
+        <tbody>
+          <tr><td>Standard</td><td>P2, P3, P9</td><td class="num">0,500 DT</td><td class="num">2,000 DT</td></tr>
+          <tr><td>♿ PMR</td><td>P1, P6</td><td class="num">0,250 DT</td><td class="num">1,000 DT</td></tr>
+          <tr><td>⚡ Électrique (recharge 22 kW incluse)</td><td>P5, P10</td><td class="num">0,750 DT</td><td class="num">3,000 DT</td></tr>
+          <tr><td>☂ Couverte (à l'ombre)</td><td>P4, P7, P8</td><td class="num">0,750 DT</td><td class="num">3,000 DT</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:14px;color:var(--doux);margin:10px 0 0">Tout quart d'heure commencé est dû. Dans la simulation, 1 seconde = 1 minute.</p>
+    </div>
+    <div class="carte">
+      <ul style="margin:0;padding-left:20px;font-size:15.5px">
+        <li><b>RG1</b> — Une place PMR n'est attribuée qu'à une demande PMR (elle répond REFUSE sinon).</li>
+        <li><b>RG2</b> — Le type demandé est prioritaire : une place d'un autre type coûte +100 dans l'offre.</li>
+        <li><b>RG3</b> — Une place électrique n'est donnée à une demande non électrique qu'en dernier recours (+20).</li>
+        <li><b>RG4</b> — Critère « proche de l'entrée » ou « de la sortie » : coût = longueur du trajet A*.</li>
+        <li><b>RG5</b> — Critère « moins chère » : coût = tarif × 40 + distance d'entrée × 0,1.</li>
+        <li><b>RG6</b> — Durée maximale : 24 h ; le stationnement de nuit est autorisé.</li>
+        <li><b>RG7</b> — Seul le ParkingManagerAgent réserve : l'assistant ne fait que le demander.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== 5 -->
+<section id="technique">
+  <h2><span class="num">5.</span>Architecture technique</h2>
+  <p class="chapeau">Comment c'est construit : des couches qui ne se parlent qu'à travers des interfaces claires.
+     Les interfaces n'accèdent jamais aux agents directement : elles passent par des <code>GuiEvent</code> ou l'API HTTP.</p>
+
+  <h3>5.1 Les couches</h3>
+  <div class="carte">
+    <svg viewBox="0 0 1060 640" role="img" aria-label="Architecture en couches : présentation, passerelle, agents JADE, services du domaine, données et LLM externe">
+      <defs><marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5d6283"/></marker></defs>
+      <g font-size="14" fill="#1b1d3a">
+        <!-- couche 1 -->
+        <text x="20" y="30" font-weight="700" fill="#5d6283" font-size="13">PRÉSENTATION</text>
+        <rect x="20" y="40" width="1020" height="80" rx="16" fill="#f2f0fe"/>
+        <g><rect x="40" y="54" width="300" height="52" rx="12" fill="#fff" stroke="#b9b1f5" stroke-width="2"/><text x="190" y="76" text-anchor="middle" font-weight="700">🖥️ Tableau de bord Swing</text><text x="190" y="95" text-anchor="middle" font-size="12.5" fill="#5d6283">ParkingFrame · ParkingLotPanel · AssistantPanel</text></g>
+        <g><rect x="380" y="54" width="300" height="52" rx="12" fill="#fff" stroke="#b9b1f5" stroke-width="2"/><text x="530" y="76" text-anchor="middle" font-weight="700">🌐 Vue 3D (navigateur)</text><text x="530" y="95" text-anchor="middle" font-size="12.5" fill="#5d6283">index.html · app.js · Three.js · chat</text></g>
+        <g><rect x="720" y="54" width="300" height="52" rx="12" fill="#fff" stroke="#b9b1f5" stroke-width="2"/><text x="870" y="76" text-anchor="middle" font-weight="700">📐 Architecture dynamique</text><text x="870" y="95" text-anchor="middle" font-size="12.5" fill="#5d6283">architecture.html · SVG animé</text></g>
+        <!-- couche 2 -->
+        <text x="20" y="152" font-weight="700" fill="#5d6283" font-size="13">PASSERELLE</text>
+        <rect x="20" y="162" width="1020" height="64" rx="16" fill="#eef0fa" stroke="#d7d9e8"/>
+        <g><rect x="40" y="172" width="300" height="44" rx="10" fill="#fff" stroke="#9aa0bd" stroke-width="2"/><text x="190" y="199" text-anchor="middle">GuiEvent → <tspan font-weight="700">onGuiEvent()</tspan> (GuiAgent)</text></g>
+        <g><rect x="380" y="172" width="640" height="44" rx="10" fill="#fff" stroke="#9aa0bd" stroke-width="2"/><text x="700" y="199" text-anchor="middle"><tspan font-weight="700">Web3DServer</tspan> (HttpServer JDK) : /api/etat · /api/ajouter · /api/quitter · /api/question</text></g>
+        <!-- couche 3 -->
+        <text x="1040" y="258" text-anchor="end" font-weight="700" fill="#5d6283" font-size="13">AGENTS JADE — Main-Container (AMS, DF) · messages FIPA-ACL uniquement</text>
+        <rect x="20" y="268" width="1020" height="110" rx="16" fill="#fff" stroke="#22245a" stroke-width="2" stroke-dasharray="9 6"/>
+        <g><rect x="40" y="290" width="186" height="64" rx="12" fill="#7c3aed"/><text x="133" y="317" text-anchor="middle" fill="#fff" font-weight="700">LLMManagerAgent</text><text x="133" y="337" text-anchor="middle" fill="#ece8fd" font-size="12.5">« assistant »</text></g>
+        <g><rect x="246" y="290" width="186" height="64" rx="12" fill="#f26b2a"/><text x="339" y="317" text-anchor="middle" fill="#fff" font-weight="700">ParkingManagerAgent</text><text x="339" y="337" text-anchor="middle" fill="#fff3ea" font-size="12.5">« manager » · GuiAgent</text></g>
+        <g><rect x="452" y="290" width="186" height="64" rx="12" fill="#22a447"/><text x="545" y="317" text-anchor="middle" fill="#fff" font-weight="700">ParkingSpotAgent ×10</text><text x="545" y="337" text-anchor="middle" fill="#e9f8ee" font-size="12.5">« place-1 » … « place-10 »</text></g>
+        <g><rect x="658" y="290" width="166" height="64" rx="12" fill="#3b6ff5"/><text x="741" y="317" text-anchor="middle" fill="#fff" font-weight="700">CarAgent ×n</text><text x="741" y="337" text-anchor="middle" fill="#e3ecfd" font-size="12.5">« car-1 », « car-2 »…</text></g>
+        <g><rect x="844" y="290" width="176" height="64" rx="12" fill="#5b4be0"/><text x="932" y="317" text-anchor="middle" fill="#fff" font-weight="700">PaymentAgent</text><text x="932" y="337" text-anchor="middle" fill="#efedfd" font-size="12.5">« payment »</text></g>
+        
+        <!-- couche 4 -->
+        <text x="1040" y="450" text-anchor="end" font-weight="700" fill="#5d6283" font-size="13">SERVICES DU DOMAINE (appels Java)</text>
+        <rect x="20" y="460" width="1020" height="80" rx="16" fill="#fde7f0"/>
+        <g><rect x="40" y="474" width="230" height="52" rx="12" fill="#fff" stroke="#c2185b" stroke-width="2"/><text x="155" y="496" text-anchor="middle" font-weight="700">📚 KnowledgeBase (RAG)</text><text x="155" y="515" text-anchor="middle" font-size="12.5" fill="#5d6283">TF-IDF · cosinus · 25 passages</text></g>
+        <g><rect x="290" y="474" width="230" height="52" rx="12" fill="#fff" stroke="#c2185b" stroke-width="2"/><text x="405" y="496" text-anchor="middle" font-weight="700">🧠 AgenticLoop + LlmClient</text><text x="405" y="515" text-anchor="middle" font-size="12.5" fill="#5d6283">tool calling · 5 outils · ReAct</text></g>
+        <g><rect x="540" y="474" width="230" height="52" rx="12" fill="#fff" stroke="#c2185b" stroke-width="2"/><text x="655" y="496" text-anchor="middle" font-weight="700">🧭 PathFinder A* · PlanParking</text><text x="655" y="515" text-anchor="middle" font-size="12.5" fill="#5d6283">grille 7×15 · coût des offres</text></g>
+        <g><rect x="790" y="474" width="230" height="52" rx="12" fill="#fff" stroke="#c2185b" stroke-width="2"/><text x="905" y="496" text-anchor="middle" font-weight="700">TypePlace · Preferences</text><text x="905" y="515" text-anchor="middle" font-size="12.5" fill="#5d6283">types, tarifs, critères, durée</text></g>
+        <!-- couche 5 -->
+        <text x="1040" y="572" text-anchor="end" font-weight="700" fill="#5d6283" font-size="13">DONNÉES ET SERVICES EXTERNES</text>
+        <g><rect x="40" y="582" width="480" height="46" rx="12" fill="#fff8e1" stroke="#e0a800" stroke-width="2"/><text x="280" y="610" text-anchor="middle" font-size="13">📄 src/knowledge : règlement, tarifs, services, fonctionnement (.md)</text></g>
+        <g><rect x="540" y="582" width="480" height="46" rx="12" fill="#fff" stroke="#9aa0bd" stroke-width="2" stroke-dasharray="6 5"/><text x="780" y="610" text-anchor="middle">☁️ API LLM optionnelle : Groq ou Ollama (variables d'environnement)</text></g>
+        <!-- liens -->
+        <g stroke="#5d6283" stroke-width="2" fill="none">
+          <path d="M190 106 L190 170" marker-end="url(#f2)"/><path d="M530 106 L530 170" marker-end="url(#f2)"/><path d="M870 106 L870 170" marker-end="url(#f2)"/>
+          <path d="M260 216 L320 288" marker-end="url(#f2)"/><path d="M500 216 L380 288" marker-end="url(#f2)"/>
+          <path d="M133 354 L150 472" marker-end="url(#f2)"/><path d="M160 354 L380 472" marker-end="url(#f2)"/>
+          <path d="M360 354 L620 472" marker-end="url(#f2)"/><path d="M545 354 L660 472" marker-end="url(#f2)"/>
+          <path d="M932 354 L910 472" marker-end="url(#f2)"/>
+          <path d="M155 526 L200 580" marker-end="url(#f2)"/><path d="M405 526 L700 580" marker-end="url(#f2)" stroke-dasharray="6 5"/>
+        </g>
+      </g>
+    </svg>
+    <div class="legende"><span><i style="background:#9aa0bd"></i>flèches = « utilise / appelle »</span><span><i style="background:#c2185b"></i>services Java (pas d'agent)</span><span><i style="background:#e0a800"></i>fichiers lus au démarrage</span><span>Services publiés dans le DF : <code>parking-manager</code>, <code>parking-spot</code>, <code>parking-payment</code>, <code>parking-assistant</code></span></div>
+  </div>
+
+  <h3>5.2 Les messages FIPA-ACL</h3>
+  <div class="carte" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>De → À</th><th>Performatif</th><th>Conversation</th><th>Contenu (exemple)</th></tr></thead>
+      <tbody>
+        <tr><td>manager → assistant</td><td><span class="perf" style="background:#3b6ff5">REQUEST</span></td><td><code>assistant</code></td><td>JSON : <code>{"question":"…","places":[{nom,type,libre,voiture}…]}</code></td></tr>
+        <tr><td>assistant → manager</td><td><span class="perf" style="background:#22a447">INFORM</span></td><td><code>assistant</code></td><td>JSON : <code>{"reponse":"…","raisonnement":[…],"reserver":"type=ELECTRIQUE;critere=PROCHE_SORTIE;duree=120"}</code></td></tr>
+        <tr><td>car → manager</td><td><span class="perf" style="background:#3b6ff5">REQUEST</span></td><td><code>demande-place</code></td><td><code>type=ELECTRIQUE;critere=PROCHE_SORTIE;duree=120</code></td></tr>
+        <tr><td>manager → places</td><td><span class="perf" style="background:#f26b2a">CFP</span></td><td>Contract Net</td><td><code>car-1;type=ELECTRIQUE;critere=PROCHE_SORTIE;duree=120</code></td></tr>
+        <tr><td>place → manager</td><td><span class="perf" style="background:#00a3a3">PROPOSE</span> / <span class="perf" style="background:#e5383b">REFUSE</span></td><td>Contract Net</td><td><code>5.0;ELECTRIQUE</code> (coût ; type) ou <code>place-non-libre</code>, <code>place-reservee-PMR</code></td></tr>
+        <tr><td>manager → places</td><td><span class="perf" style="background:#5b4be0">ACCEPT</span> / <span class="perf" style="background:#8b949e">REJECT</span></td><td>Contract Net</td><td>la meilleure offre (plus petit coût) est acceptée</td></tr>
+        <tr><td>manager → car</td><td><span class="perf" style="background:#22a447">INFORM</span></td><td><code>demande-place</code></td><td><code>place-5;3,0 3,1 … 1,11</code> (place + trajet A*)</td></tr>
+        <tr><td>car ↔ place</td><td><span class="perf" style="background:#3b6ff5">REQUEST</span> / <span class="perf" style="background:#22a447">INFORM</span></td><td><code>stationner</code>, <code>depart</code></td><td>garée, libérée</td></tr>
+        <tr><td>car → payment</td><td><span class="perf" style="background:#3b6ff5">REQUEST</span></td><td><code>prix</code></td><td><code>120;place-5</code> (minutes ; place) → INFORM <code>6.000</code></td></tr>
+        <tr><td>manager → payment</td><td><span class="perf" style="background:#d4a72c">QUERY_REF</span></td><td><code>tarif</code></td><td>→ INFORM grille tarifaire</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.3 L'organisation du code</h3>
+  <div class="grille g2">
+<pre><span class="c">src/smartparking/</span>
+├── Main.java            <span class="c">démarre JADE et crée les agents</span>
+├── Services.java        <span class="c">DF : inscrire / chercher, journal</span>
+├── EtatParking.java     <span class="c">état partagé lu par l'API web</span>
+├── agents/
+│   ├── <span class="k">LLMManagerAgent</span>.java  <span class="c">assistant IA</span>
+│   ├── <span class="k">ParkingManagerAgent</span>.java
+│   ├── ParkingSpotAgent.java
+│   ├── CarAgent.java
+│   └── PaymentAgent.java
+├── model/
+│   ├── <span class="k">PathFinder</span>.java   <span class="c">A*</span>
+│   ├── PlanParking.java  <span class="c">grille, types, coûts</span>
+│   ├── Preferences.java
+│   └── TypePlace.java
+├── llm/
+│   ├── <span class="k">KnowledgeBase</span>.java  <span class="c">RAG</span>
+│   ├── AgenticLoop.java, Tool.java
+│   ├── LlmClient.java, OpenAiCompatibleClient.java
+│   └── Json.java, LlmErrors.java
+├── gui/   <span class="c">Swing : ParkingFrame, AssistantPanel…</span>
+└── web/   <span class="c">Web3DServer (API HTTP)</span></pre>
+<pre><span class="c">src/knowledge/</span>     <span class="c">documents du RAG</span>
+├── reglement.md
+├── tarifs.md
+├── services.md
+└── fonctionnement.md
+<span class="c">src/web/</span>           <span class="c">pages servies sur :8080</span>
+├── index.html, app.js, style.css
+├── architecture.html
+└── lib/three.module.min.js
+<span class="c">lib/</span>jade.jar
+<span class="c">docs/</span>              <span class="c">captures, vidéo, ce document</span>
+build.bat · run.bat · run3d.bat
+build.sh  · run.sh  · run3d.sh
+
+<span class="c">Principes de conception</span>
+• l'assistant ne touche pas à l'état : il reçoit
+  un instantané des places dans le REQUEST
+• seul le manager réserve (Contract Net)
+• PlanParking = données de référence partagées
+• LLM optionnel, repli automatique sur les règles</pre>
+  </div>
+</section>
+
+<!-- =============================================================== 6 -->
+<section id="scenario">
+  <h2><span class="num">6.</span>Un scénario complet, message par message</h2>
+  <p class="chapeau">Le conducteur écrit : <b>« Je veux une place électrique près de la sortie pour 2 heures »</b>.</p>
+  <div class="carte">
+    <svg viewBox="0 0 1060 640" role="img" aria-label="Diagramme de séquence de la demande d'une place électrique">
+      <defs><marker id="f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>
+      <g font-size="13.5">
+        <!-- têtes -->
+        <g text-anchor="middle" font-weight="700" fill="#fff">
+          <rect x="20" y="12" width="120" height="40" rx="10" fill="#9aa0bd"/><text x="80" y="37">Interface</text>
+          <rect x="165" y="12" width="130" height="40" rx="10" fill="#f26b2a"/><text x="230" y="37">manager</text>
+          <rect x="320" y="12" width="130" height="40" rx="10" fill="#7c3aed"/><text x="385" y="37">assistant</text>
+          <rect x="475" y="12" width="110" height="40" rx="10" fill="#c2185b"/><text x="530" y="37">RAG</text>
+          <rect x="610" y="12" width="120" height="40" rx="10" fill="#c2185b"/><text x="670" y="37">PathFinder</text>
+          <rect x="755" y="12" width="130" height="40" rx="10" fill="#22a447"/><text x="820" y="37">places ×10</text>
+          <rect x="910" y="12" width="130" height="40" rx="10" fill="#3b6ff5"/><text x="975" y="37">car-1</text>
+        </g>
+        <g stroke="#c8cbe0" stroke-width="2" stroke-dasharray="5 5">
+          <path d="M80 52 V630"/><path d="M230 52 V630"/><path d="M385 52 V630"/><path d="M530 52 V630"/><path d="M670 52 V630"/><path d="M820 52 V630"/><path d="M975 52 V630"/>
+        </g>
+        <g stroke-width="2.4" fill="none">
+          <path d="M80 82 H226" stroke="#9aa0bd" marker-end="url(#f3)"/>
+          <path d="M230 112 H381" stroke="#3b6ff5" marker-end="url(#f3)"/>
+          <path d="M385 142 H526" stroke="#c2185b" stroke-dasharray="7 5" marker-end="url(#f3)"/>
+          <path d="M385 172 H666" stroke="#c2185b" stroke-dasharray="7 5" marker-end="url(#f3)"/>
+          <path d="M385 206 H234" stroke="#22a447" marker-end="url(#f3)"/>
+          <path d="M230 240 C 290 240 290 268 234 268" stroke="#f26b2a" marker-end="url(#f3)"/>
+          <path d="M975 300 H234" stroke="#3b6ff5" marker-end="url(#f3)"/>
+          <path d="M230 334 H816" stroke="#f26b2a" marker-end="url(#f3)"/>
+          <path d="M820 366 H666" stroke="#c2185b" stroke-dasharray="7 5" marker-end="url(#f3)"/>
+          <path d="M820 398 H234" stroke="#00a3a3" marker-end="url(#f3)"/>
+          <path d="M230 432 H816" stroke="#5b4be0" marker-end="url(#f3)"/>
+          <path d="M820 464 H234" stroke="#22a447" marker-end="url(#f3)"/>
+          <path d="M230 496 H666" stroke="#c2185b" stroke-dasharray="7 5" marker-end="url(#f3)"/>
+          <path d="M230 528 H971" stroke="#22a447" marker-end="url(#f3)"/>
+          <path d="M975 562 H824" stroke="#3b6ff5" marker-end="url(#f3)"/>
+          <path d="M820 596 H971" stroke="#22a447" marker-end="url(#f3)"/>
+        </g>
+        <g fill="#1b1d3a">
+          <text x="88" y="76">GuiEvent / POST /api/question</text>
+          <text x="238" y="106">REQUEST : question + état des places</text>
+          <text x="393" y="136">recherche → tarifs.md, services.md</text>
+          <text x="393" y="166">distances A* des places compatibles</text>
+          <text x="238" y="200">INFORM : réponse + raisonnement + reserver=…</text>
+          <text x="296" y="258">crée car-1 avec les préférences</text>
+          <text x="560" y="294">REQUEST demande-place (préférences)</text>
+          <text x="238" y="328">CFP « car-1 ; ELECTRIQUE ; PROCHE_SORTIE ; 120 min »</text>
+          <text x="680" y="360">chaque place : coût</text>
+          <text x="238" y="392">PROPOSE (coût) / REFUSE (prise ou PMR)</text>
+          <text x="238" y="426">ACCEPT place-5 (coût 5) · REJECT les autres</text>
+          <text x="238" y="458">INFORM réservée</text>
+          <text x="238" y="490">trajet A* entrée → P5 (15 cases)</text>
+          <text x="440" y="522">INFORM « place-5 ; chemin A* »</text>
+          <text x="842" y="556">REQUEST stationner</text>
+          <text x="842" y="590">INFORM garée</text>
+        </g>
+        <g fill="#5d6283" font-size="12" font-style="italic">
+          <text x="24" y="232">la réponse s'affiche</text><text x="24" y="248">dans le chat</text>
+        </g>
+      </g>
+    </svg>
+    <div class="legende"><span><i style="background:#3b6ff5"></i>REQUEST</span><span><i style="background:#22a447"></i>INFORM</span><span><i style="background:#f26b2a"></i>CFP</span><span><i style="background:#00a3a3"></i>PROPOSE / REFUSE</span><span><i style="background:#5b4be0"></i>ACCEPT / REJECT</span><span><i style="background:#c2185b"></i>appel Java (pointillés)</span></div>
+    <p style="margin:12px 0 0;font-size:15px">Ensuite, au départ : le manager envoie <code>REQUEST depart</code>, la voiture répond <code>AGREE</code>, demande son prix (<code>120;place-5</code> → 8 quarts d'heure × 0,750 = <b>6,000 DT</b>), libère la place et suit le trajet A* vers la sortie.</p>
+  </div>
+</section>
+
+<!-- =============================================================== 7 -->
+<section id="zoom">
+  <h2><span class="num">7.</span>Zoom sur l'intelligence : A*, RAG et LLM</h2>
+
+  <h3>7.1 PathFinder A* sur le plan du parking</h3>
+  <div class="carte">
+    <svg viewBox="0 0 740 398" role="img" aria-label="Grille du PathFinder A*">
+<rect x="40" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="84" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="128" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="172" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="216" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="260" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="304" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="348" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="392" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="436" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="480" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="524" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="568" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="612" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="656" y="30" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="40" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="84" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="128" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="172" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="216" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="260" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="304" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="348" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="392" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="436" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="480" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="524" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="568" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="612" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="656" y="74" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="40" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="84" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="128" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="172" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="216" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="260" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="304" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="348" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="392" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="436" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="480" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="524" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="568" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="612" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="656" y="118" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="40" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="84" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="128" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="172" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="216" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="260" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="304" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="348" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="392" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="436" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="480" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="524" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="568" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="612" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="656" y="162" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="40" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="84" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="128" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="172" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="216" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="260" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="304" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="348" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="392" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="436" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="480" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="524" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="568" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="612" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="656" y="206" width="42" height="42" rx="5" fill="#4b5058"/>
+<rect x="40" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="84" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="128" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="172" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="216" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="260" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="304" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="348" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="392" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="436" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="480" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="524" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="568" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="612" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="656" y="250" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="40" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="84" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="128" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="172" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="216" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="260" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="304" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="348" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="392" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="436" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="480" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="524" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="568" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="612" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="656" y="294" width="42" height="42" rx="5" fill="#e9ebf3"/>
+<rect x="172" y="74" width="42" height="42" rx="5" fill="#1e5bd8"/><text x="193.0" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P1</text><text x="193.0" y="108" text-anchor="middle" font-size="9.5" fill="#fff">PMR</text>
+<rect x="260" y="74" width="42" height="42" rx="5" fill="#2db34a"/><text x="281.0" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P2</text><text x="281.0" y="108" text-anchor="middle" font-size="9.5" fill="#fff">STD</text>
+<rect x="348" y="74" width="42" height="42" rx="5" fill="#2db34a"/><text x="369.0" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P3</text><text x="369.0" y="108" text-anchor="middle" font-size="9.5" fill="#fff">STD</text>
+<rect x="436" y="74" width="42" height="42" rx="5" fill="#6b4fd8"/><text x="457.0" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P4</text><text x="457.0" y="108" text-anchor="middle" font-size="9.5" fill="#fff">COUV</text>
+<rect x="524" y="74" width="42" height="42" rx="5" fill="#d29922"/><text x="545.0" y="93" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P5</text><text x="545.0" y="108" text-anchor="middle" font-size="9.5" fill="#fff">EV</text>
+<rect x="172" y="250" width="42" height="42" rx="5" fill="#1e5bd8"/><text x="193.0" y="269" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P6</text><text x="193.0" y="284" text-anchor="middle" font-size="9.5" fill="#fff">PMR</text>
+<rect x="260" y="250" width="42" height="42" rx="5" fill="#6b4fd8"/><text x="281.0" y="269" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P7</text><text x="281.0" y="284" text-anchor="middle" font-size="9.5" fill="#fff">COUV</text>
+<rect x="348" y="250" width="42" height="42" rx="5" fill="#6b4fd8"/><text x="369.0" y="269" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P8</text><text x="369.0" y="284" text-anchor="middle" font-size="9.5" fill="#fff">COUV</text>
+<rect x="436" y="250" width="42" height="42" rx="5" fill="#2db34a"/><text x="457.0" y="269" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P9</text><text x="457.0" y="284" text-anchor="middle" font-size="9.5" fill="#fff">STD</text>
+<rect x="524" y="250" width="42" height="42" rx="5" fill="#d29922"/><text x="545.0" y="269" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">P10</text><text x="545.0" y="284" text-anchor="middle" font-size="9.5" fill="#fff">EV</text>
+<rect x="224" y="126" width="26" height="26" rx="3" fill="#9aa0a6" stroke="#1b1d3a" stroke-width="2"/>
+<rect x="488" y="126" width="26" height="26" rx="3" fill="#9aa0a6" stroke="#1b1d3a" stroke-width="2"/>
+<rect x="224" y="214" width="26" height="26" rx="3" fill="#9aa0a6" stroke="#1b1d3a" stroke-width="2"/>
+<rect x="488" y="214" width="26" height="26" rx="3" fill="#9aa0a6" stroke="#1b1d3a" stroke-width="2"/>
+<path d="M413 168 L426 198 L400 198 Z" fill="#ff7a1a"/>
+<path d="M61.0 183.0 L105.0 183.0 L149.0 183.0 L193.0 183.0 L237.0 183.0 L281.0 183.0 L281.0 139.0 L325.0 139.0 L369.0 139.0 L413.0 139.0 L457.0 139.0 L457.0 183.0 L501.0 183.0 L545.0 183.0 L545.0 139.0 L545.0 95.0" fill="none" stroke="#a78bfa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+<circle cx="105.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="149.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="193.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="237.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="281.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="281.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="325.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="369.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="413.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="457.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="457.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="501.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="545.0" cy="183.0" r="4" fill="#fff"/>
+<circle cx="545.0" cy="139.0" r="4" fill="#fff"/>
+<circle cx="545.0" cy="95.0" r="4" fill="#fff"/>
+<text x="62.0" y="188.0" text-anchor="middle" font-size="11" font-weight="700" fill="#7ee787">IN</text>
+<text x="676.0" y="188.0" text-anchor="middle" font-size="11" font-weight="700" fill="#ff7b72">OUT</text>
+<text x="61.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">0</text>
+<text x="105.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">1</text>
+<text x="149.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">2</text>
+<text x="193.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">3</text>
+<text x="237.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">4</text>
+<text x="281.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">5</text>
+<text x="325.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">6</text>
+<text x="369.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">7</text>
+<text x="413.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">8</text>
+<text x="457.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">9</text>
+<text x="501.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">10</text>
+<text x="545.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">11</text>
+<text x="589.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">12</text>
+<text x="633.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">13</text>
+<text x="677.0" y="22" text-anchor="middle" font-size="11" fill="#5d6283">14</text>
+<text x="26" y="55.0" text-anchor="middle" font-size="11" fill="#5d6283">0</text>
+<text x="26" y="99.0" text-anchor="middle" font-size="11" fill="#5d6283">1</text>
+<text x="26" y="143.0" text-anchor="middle" font-size="11" fill="#5d6283">2</text>
+<text x="26" y="187.0" text-anchor="middle" font-size="11" fill="#5d6283">3</text>
+<text x="26" y="231.0" text-anchor="middle" font-size="11" fill="#5d6283">4</text>
+<text x="26" y="275.0" text-anchor="middle" font-size="11" fill="#5d6283">5</text>
+<text x="26" y="319.0" text-anchor="middle" font-size="11" fill="#5d6283">6</text>
+<text x="40" y="360" font-size="13" fill="#1b1d3a">Gris foncé : cases praticables (allée, lignes 2 à 4) · carrés gris : piliers · cône : travaux en (3,8)</text><text x="40" y="378" font-size="13" fill="#5b4be0" font-weight="700">Violet : chemin A* réel de l'entrée (3,0) à P5 (1,11), 15 cases</text>
+</svg>
+    <p style="margin:12px 0 0;font-size:15.5px">À chaque étape, A* explore la case qui minimise <code>f = g + h</code> : <code>g</code> = cases déjà parcourues,
+    <code>h</code> = distance de Manhattan restante. Les piliers et la zone de travaux en (3,8) ne sont pas praticables : le chemin vers P5
+    contourne les travaux par la ligne 2. Chaque place calcule au démarrage sa distance à l'entrée et à la sortie, et le manager envoie le trajet complet à la voiture.</p>
+  </div>
+
+  <h3>7.2 Le RAG et le raisonnement de l'assistant</h3>
+  <div class="grille g2">
+    <div class="carte">
+      <ol class="etapes">
+        <li><b>Découper</b>Les 4 fichiers Markdown sont coupés en passages (chaque titre Markdown ouvre un nouveau passage) : 25 passages.</li>
+        <li><b>Indexer</b>Chaque passage devient un vecteur TF-IDF (mots normalisés, sans accents).</li>
+        <li><b>Chercher</b>La question est vectorisée ; les passages les plus proches (cosinus) sont retenus.</li>
+        <li><b>Répondre</b>Le passage est cité comme source (« reglement.md › Durée maximale… »), ou donné au LLM comme contexte.</li>
+      </ol>
+    </div>
+    <div class="carte">
+      <h4 style="margin:0 0 8px">Deux modes, une seule interface</h4>
+      <p style="margin:0 0 8px;font-size:15.5px"><b>Mode LLM</b> (si <code>LLM_API_KEY</code> est définie, ou Ollama local) : une boucle ReAct où le modèle appelle des outils :
+      <code>rechercher_documentation</code>, <code>etat_parking</code>, <code>estimer_prix</code>, <code>calculer_trajet</code>, <code>reserver_place</code>.</p>
+      <p style="margin:0;font-size:15.5px"><b>Mode règles</b> (par défaut) : détection de l'intention (réserver, prix, disponibilité, information) et des préférences
+      par expressions régulières (« électrique », « ombre », « sortie », « pas cher », « 1h30 », « la nuit »…), puis le même RAG et le même classement des places.
+      Si le LLM échoue, l'assistant bascule automatiquement sur les règles.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== 8 -->
+<section id="lancer">
+  <h2><span class="num">8.</span>Lancer le projet</h2>
+  <p class="chapeau">Prérequis : un JDK 11 ou plus récent (<code>java -version</code> et <code>javac -version</code> doivent répondre). JADE est déjà fourni dans <code>lib/jade.jar</code>.</p>
+  <div class="grille g2">
+    <div class="carte">
+      <h4 style="margin:0 0 6px">Windows (PowerShell), dans le dossier du projet</h4>
+<pre><span class="c"># 1) compiler</span>
+.\build.bat
+
+<span class="c"># 2) lancer le tableau de bord Swing</span>
+.\run.bat
+.\run.bat demo          <span class="c"># voitures automatiques</span>
+.\run.bat sniffer       <span class="c"># + le Sniffer JADE</span>
+
+<span class="c"># 3) avec la vue 3D (http://localhost:8080)</span>
+.\run3d.bat demo</pre>
+      <h4 style="margin:14px 0 6px">Linux / macOS</h4>
+<pre>./build.sh
+./run.sh demo
+./run3d.sh demo</pre>
+    </div>
+    <div class="carte">
+      <h4 style="margin:0 0 6px">Activer le LLM (optionnel)</h4>
+<pre><span class="c"># Groq (clé gratuite sur console.groq.com)</span>
+$env:LLM_API_KEY = "votre-cle"
+$env:LLM_MODEL   = "openai/gpt-oss-20b"   <span class="c"># par défaut</span>
+.\run3d.bat demo
+
+<span class="c"># ou Ollama, en local, sans clé</span>
+$env:LLM_BASE_URL = "http://localhost:11434/v1"
+$env:LLM_MODEL    = "qwen2.5:7b"
+.\run3d.bat</pre>
+      <div class="note warn" style="margin-bottom:0">Ne mettez jamais la clé dans un fichier du projet ni sur GitHub : elle reste dans la variable d'environnement de votre session PowerShell.</div>
+    </div>
+  </div>
+
+  <h3>Que tester ?</h3>
+  <div class="grille g3">
+    <div class="carte"><b>Page « AI Assistant »</b> (menu de gauche) ou le panneau 🤖 de la vue 3D :
+      <ul style="margin:8px 0 0;padding-left:18px;font-size:15px">
+        <li>Je veux une place électrique près de la sortie pour 2 heures</li>
+        <li>Il me faut une place à l'ombre pour 45 min</li>
+        <li>Je suis handicapé, il me faut une place pour 1h30</li>
+        <li>Je cherche la place la moins chère</li>
+        <li>Quels sont les tarifs ? · Puis-je rester la nuit ?</li>
+      </ul></div>
+    <div class="carte"><b>Ce qu'on doit voir</b>
+      <ul style="margin:8px 0 0;padding-left:18px;font-size:15px">
+        <li>la réponse et son <b>raisonnement</b> (préférences, places classées, prix, source RAG) ;</li>
+        <li>une voiture créée avec ces préférences, la bonne place attribuée ;</li>
+        <li>le <b>trajet A*</b> en violet sur le plan et en 3D ;</li>
+        <li>le prix final selon le type de place.</li>
+      </ul></div>
+    <div class="carte"><b>Pour la soutenance</b>
+      <ul style="margin:8px 0 0;padding-left:18px;font-size:15px">
+        <li>bouton « Architecture dynamique » de la vue 3D : chaque message ACL et chaque appel RAG / A* est animé ;</li>
+        <li><code>.\run.bat sniffer</code> : les vrais messages JADE ;</li>
+        <li>page « Agents Info » : le rôle de chaque agent.</li>
+      </ul></div>
+  </div>
+
+  <h3>Publier sur GitHub</h3>
+<pre>git add .
+git commit -m "Assistant IA (LLMManagerAgent), RAG, PathFinder A*, preferences et tarifs par type"
+git push</pre>
+</section>
+</main>
+
+<footer>Smart Parking — TP3 Intelligence Artificielle Distribuée · JADE · FIPA-ACL · A* · RAG · LLM</footer>
+</body>
+</html>

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking — Architecture dynamique</title>
+<style>
+  :root { --violet: #5b4be0; --nuit: #22245a; --texte: #1b1d3a; --doux: #5d6283; --fond: #eef0fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 22px; background: linear-gradient(135deg, var(--nuit), #3a3da8); color: #fff; }
+  header h1 { font-size: 22px; margin: 0; flex: 1; min-width: 260px; }
+  header h1 small { display: block; font-weight: 400; font-size: 14px; opacity: .8; }
+  .mode { padding: 6px 14px; border-radius: 20px; font-weight: 600; font-size: 14px; }
+  .mode.live { background: #d6f4df; color: #0f6b2c; }
+  .mode.demo { background: #fff4e0; color: #7a5200; }
+  button, select { font: inherit; font-size: 14px; border: none; border-radius: 10px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+  .b1 { background: #fff; color: var(--violet); } .b1:hover { background: #ece8fd; }
+  .b2 { background: rgba(255,255,255,.15); color: #fff; } .b2:hover { background: rgba(255,255,255,.25); }
+  .b2.on { background: #f2a600; color: #1b1d3a; }
+  select { background: rgba(255,255,255,.15); color: #fff; }
+  select option { color: #000; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .carte { background: #fff; border-radius: 18px; box-shadow: 0 6px 24px rgba(40,45,110,.08); padding: 14px 16px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: "Segoe UI", system-ui, Arial, sans-serif; }
+  #maintenant { font-size: 17px; min-height: 96px; }
+  #maintenant .perf { display: inline-block; color: #fff; border-radius: 8px; padding: 2px 10px; font-weight: 700; font-size: 14px; margin-right: 6px; }
+  #maintenant .qui { font-weight: 700; }
+  #maintenant p { margin: 8px 0 0; color: var(--doux); }
+  h2 { font-size: 16px; margin: 4px 0 10px; color: var(--doux); text-transform: uppercase; letter-spacing: .04em; }
+  #liste { max-height: 360px; overflow-y: auto; font-size: 13.5px; }
+  #liste div { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 5px 0; border-bottom: 1px solid #eef0f6; }
+  #liste .p { color: #fff; border-radius: 6px; text-align: center; font-weight: 700; font-size: 11px; padding: 2px 0; align-self: start; }
+  .compteurs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 13px; }
+  .compteurs div { display: flex; justify-content: space-between; background: #f5f6fb; border-radius: 8px; padding: 4px 10px; }
+  .compteurs b { color: var(--texte); }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin-top: 10px; }
+  .legende span { display: inline-flex; align-items: center; gap: 6px; }
+  .legende i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .aide { font-size: 14px; color: var(--doux); margin: 10px 0 0; }
+  a { color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏗️ Architecture dynamique — Smart Parking
+    <small>Les agents JADE (dont le LLMManagerAgent), le RAG, le PathFinder A* et les messages FIPA-ACL, en direct</small></h1>
+  <span id="mode" class="mode demo">● Démo (scénario)</span>
+  <button id="pause" class="b1">⏸ Pause</button>
+  <button id="pas" class="b2" title="S'arrêter après chaque message">👣 Étape par étape</button>
+  <button id="suivant" class="b2" style="display:none">Suivant ▶</button>
+  <select id="vitesse" title="Vitesse"><option value="0.5">Lent</option><option value="1" selected>Normal</option><option value="2">Rapide</option><option value="4">Très rapide</option></select>
+  <span id="lienLive" style="display:none"><button id="ajouter" class="b1">➕ Add a Car</button></span>
+</header>
+
+<main>
+  <div class="carte">
+    <svg id="scene" viewBox="0 0 1200 720" role="img" aria-label="Architecture du système multi-agent avec les messages animés">
+      <defs>
+        <filter id="ombre" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#282d6e" flood-opacity=".18"/></filter>
+      </defs>
+      <!-- plateforme JADE -->
+      <rect x="236" y="22" width="950" height="686" rx="26" fill="#f6f7fc" stroke="#22245a" stroke-width="2.5" stroke-dasharray="10 7"/>
+      <text x="262" y="56" font-size="19" font-weight="700" fill="#22245a">Plateforme JADE — Main-Container</text>
+      <g id="aretes"></g>
+      <g id="noeuds"></g>
+      <g id="messages"></g>
+    </svg>
+    <div class="legende" id="legende"></div>
+    <p class="aide">Chaque enveloppe est un <b>message ACL</b>. Sa couleur indique son <b>intention</b> (performatif). Les lignes grises sont les chemins possibles entre les agents. Les flèches <b style="color:#c2185b">APPEL</b> ne sont pas des messages ACL : ce sont des appels de méthodes Java (RAG, PathFinder A*).</p>
+  </div>
+
+  <div style="display:grid; gap:16px; align-content:start">
+    <div class="carte"><h2>Message en cours</h2><div id="maintenant">En attente…</div></div>
+    <div class="carte"><h2>Derniers messages</h2><div id="liste"></div></div>
+    <div class="carte"><h2>Compteurs</h2><div class="compteurs" id="compteurs"></div></div>
+  </div>
+</main>
+
+<script>
+// =====================================================================================
+//  1) Le décor : les agents (nœuds) et leurs positions
+// =====================================================================================
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const COULEURS = {
+  REQUEST: '#3b6ff5', INFORM: '#22a447', CFP: '#f26b2a', PROPOSE: '#00a3a3', REFUSE: '#e5383b',
+  ACCEPT_PROPOSAL: '#5b4be0', REJECT_PROPOSAL: '#8b949e', AGREE: '#2da44e', QUERY_REF: '#d4a72c', GuiEvent: '#9aa0bd',
+  APPEL: '#c2185b',               // appel Java (méthode) : RAG, PathFinder A* — pas un message ACL
+};
+const NOMS_COURTS = { ACCEPT_PROPOSAL: 'ACCEPT', REJECT_PROPOSAL: 'REJECT' };
+
+const POS = {
+  gui: { x: 118, y: 150 }, ams: { x: 345, y: 108 }, df: { x: 505, y: 108 },
+  manager: { x: 660, y: 335 }, payment: { x: 660, y: 585 },
+  assistant: { x: 840, y: 175 }, rag: { x: 872, y: 72 }, pathfinder: { x: 885, y: 655 },
+};
+const PLACE = (k) => ({ x: 1090, y: 112 + (k - 1) * 60 });
+const SLOTS = Array.from({ length: 10 }, (_, i) => ({ x: 360, y: 192 + i * 54 }));
+const voitures = {};            // nom -> { slot, g }
+const placeDe = {};             // nom de voiture -> numéro de place
+const etatPlaces = {};          // numéro -> null | 'reservee' | 'occupee'
+
+const gNoeuds = $('noeuds'), gAretes = $('aretes'), gMsg = $('messages');
+
+function noeudRond(id, x, y, r, couleur, titre, sous, icone) {
+  const g = el('g', { id: 'n-' + id, filter: 'url(#ombre)' }, gNoeuds);
+  el('circle', { cx: x, cy: y, r, fill: couleur }, g);
+  el('text', { x, y: y - 4, 'text-anchor': 'middle', 'font-size': 26 }, g, icone);
+  el('text', { x, y: y + r + 22, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#1b1d3a' }, g, titre);
+  if (sous) el('text', { x, y: y + r + 40, 'text-anchor': 'middle', 'font-size': 13.5, fill: '#5d6283' }, g, sous);
+  return g;
+}
+function boite(x, y, w, h, fond, bord, lignes, parent) {
+  const g = el('g', { filter: 'url(#ombre)' }, parent || gNoeuds);
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 14, fill: fond, stroke: bord, 'stroke-width': 2 }, g);
+  lignes.forEach((t, i) => el('text', { x, y: y + 6 + (i - (lignes.length - 1) / 2) * 19, 'text-anchor': 'middle',
+    'font-size': i === 0 ? 16 : 13, 'font-weight': i === 0 ? 700 : 400, fill: '#1b1d3a' }, g, t));
+  return g;
+}
+
+// arêtes (chemins possibles), dessinées en gris clair
+function chemin(a, b, courbe = 0) {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+  const cx = mx - dy / L * courbe, cy = my + dx / L * courbe;
+  return `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`;
+}
+el('path', { d: chemin(POS.gui, POS.manager, -40), stroke: '#d7d9e8', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '6 6' }, gAretes);
+el('path', { d: chemin(POS.manager, POS.payment, 0), stroke: '#d7d9e8', 'stroke-width': 3, fill: 'none' }, gAretes);
+el('path', { d: chemin(POS.manager, POS.df, 0), stroke: '#f2d9a6', 'stroke-width': 2, fill: 'none', 'stroke-dasharray': '4 5' }, gAretes);
+el('path', { d: chemin(POS.manager, POS.assistant, 0), stroke: '#d7d9e8', 'stroke-width': 3, fill: 'none' }, gAretes);
+el('path', { d: chemin(POS.assistant, POS.rag, 0), stroke: '#f3c3d8', 'stroke-width': 2, fill: 'none', 'stroke-dasharray': '4 5' }, gAretes);
+el('path', { d: chemin(POS.manager, POS.pathfinder, 0), stroke: '#f3c3d8', 'stroke-width': 2, fill: 'none', 'stroke-dasharray': '4 5' }, gAretes);
+for (let k = 1; k <= 10; k++) el('path', { d: chemin(POS.manager, PLACE(k), 0), stroke: '#e3e5f2', 'stroke-width': 2, fill: 'none' }, gAretes);
+SLOTS.forEach((s) => el('path', { d: chemin(s, POS.manager, 0), stroke: '#eceef6', 'stroke-width': 2, fill: 'none' }, gAretes));
+
+// nœuds fixes
+boite(POS.gui.x, POS.gui.y, 190, 92, '#ece8fd', '#b9b1f5', ['🖥️ Interfaces', 'Swing + 3D', '(boutons → GuiEvent)']);
+boite(POS.ams.x, POS.ams.y, 140, 62, '#fff', '#c8cbe0', ['AMS', 'gère les agents']);
+boite(POS.df.x, POS.df.y, 160, 62, '#fff4e0', '#f2a600', ['📒 DF', 'pages jaunes']);
+noeudRond('manager', POS.manager.x, POS.manager.y, 62, '#f26b2a', 'ParkingManagerAgent', 'gestionnaire · Contract Net', '⚙️');
+noeudRond('assistant', POS.assistant.x, POS.assistant.y, 46, '#7c3aed', 'LLMManagerAgent', 'assistant IA · préférences', '🤖');
+boite(POS.rag.x, POS.rag.y, 200, 56, '#fde7f0', '#c2185b', ['📚 RAG (KnowledgeBase)', 'règles · tarifs · services']);
+boite(POS.pathfinder.x, POS.pathfinder.y, 190, 56, '#fde7f0', '#c2185b', ['🧭 PathFinder A*', 'grille 7×15 · trajets']);
+noeudRond('payment', POS.payment.x, POS.payment.y, 50, '#5b4be0', 'PaymentAgent', 'caisse · calcule le prix', '💰');
+el('text', { x: 360, y: 158, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#3b6ff5' }, gNoeuds, 'CarAgent (voitures)');
+el('text', { x: 1090, y: 72, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#22a447' }, gNoeuds, 'ParkingSpotAgent ×10');
+const boitesPlaces = {};
+for (let k = 1; k <= 10; k++) {
+  const p = PLACE(k);
+  const g = el('g', { filter: 'url(#ombre)' }, gNoeuds);
+  const r = el('rect', { x: p.x - 62, y: p.y - 22, width: 124, height: 44, rx: 10, fill: '#2db34a' }, g);
+  const t = el('text', { x: p.x, y: p.y + 6, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, `place-${k}`);
+  boitesPlaces[k] = { r, t };
+}
+function colorerPlace(k, etat, voiture) {
+  etatPlaces[k] = etat;
+  const b = boitesPlaces[k];
+  b.r.setAttribute('fill', etat === null ? '#2db34a' : etat === 'reservee' ? '#f2a600' : '#e5383b');
+  b.t.textContent = etat === null ? `place-${k}` : `P${k} · ${voiture}`;
+}
+// légende
+for (const [p, c] of Object.entries(COULEURS)) {
+  $('legende').insertAdjacentHTML('beforeend', `<span><i style="background:${c}"></i>${NOMS_COURTS[p] || p}</span>`);
+}
+$('legende').insertAdjacentHTML('beforeend', '<span><i style="background:#2db34a"></i>place libre</span><span><i style="background:#f2a600"></i>réservée</span><span><i style="background:#e5383b"></i>occupée</span>');
+
+// voitures : elles apparaissent et disparaissent dans la colonne de gauche
+function voiture(nom) {
+  if (voitures[nom]) return voitures[nom];
+  const pris = Object.values(voitures).map((v) => v.slot);
+  let slot = SLOTS.findIndex((_, i) => !pris.includes(i));
+  if (slot < 0) slot = Object.keys(voitures).length % SLOTS.length;
+  const s = SLOTS[slot];
+  const g = el('g', { opacity: 0, filter: 'url(#ombre)' }, gNoeuds);
+  el('circle', { cx: s.x, cy: s.y, r: 22, fill: '#3b6ff5' }, g);
+  el('text', { x: s.x, y: s.y + 6, 'text-anchor': 'middle', 'font-size': 17 }, g, '🚗');
+  el('text', { x: s.x - 40, y: s.y + 5, 'text-anchor': 'end', 'font-size': 15, 'font-weight': 700, fill: '#1b1d3a' }, g, nom);
+  const v = { slot, g, nom };
+  voitures[nom] = v;
+  g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' });
+  return v;
+}
+function supprimerVoiture(nom) {
+  const v = voitures[nom];
+  if (!v) return;
+  delete voitures[nom];
+  v.g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).onfinish = () => v.g.remove();
+}
+function position(nom) {
+  if (POS[nom]) return POS[nom];
+  if (nom.startsWith('place-')) return PLACE(+nom.slice(6));
+  if (nom.startsWith('car-')) return SLOTS[voiture(nom).slot];
+  return POS.manager;
+}
+
+// =====================================================================================
+//  2) L'animation d'un message : une enveloppe qui suit le chemin
+// =====================================================================================
+let vitesse = 1, enPause = false, pasAPas = false, attendreSuivant = null;
+const compteurs = {};
+function majCompteurs() {
+  $('compteurs').innerHTML = Object.entries(COULEURS).map(([p, c]) =>
+    `<div><span style="color:${c};font-weight:700">${NOMS_COURTS[p] || p}</span><b>${compteurs[p] || 0}</b></div>`).join('');
+}
+majCompteurs();
+
+function animer(de, a, perf, etiquette, courbe = 0) {
+  return new Promise((fin) => {
+    const A = position(de), B = position(a);
+    const c = COULEURS[perf] || '#1b1d3a';
+    const trace = el('path', { d: chemin(A, B, courbe), stroke: c, 'stroke-width': 3, fill: 'none', opacity: 0.55 }, gMsg);
+    const L = trace.getTotalLength();
+    const g = el('g', {}, gMsg);
+    el('rect', { x: -15, y: -10, width: 30, height: 20, rx: 4, fill: '#fff', stroke: c, 'stroke-width': 2.5 }, g);
+    el('path', { d: 'M-14 -8 L0 3 L14 -8', fill: 'none', stroke: c, 'stroke-width': 2.2 }, g);
+    if (etiquette) {
+      const w = Math.max(60, etiquette.length * 7.6 + 16);
+      el('rect', { x: -w / 2, y: -38, width: w, height: 22, rx: 11, fill: c }, g);
+      el('text', { x: 0, y: -22, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: '#fff' }, g, etiquette);
+    }
+    const duree = 1100 / vitesse;
+    let debut = null, pause = 0, tPause = null;
+    function image(t) {
+      if (enPause) { if (tPause === null) tPause = t; requestAnimationFrame(image); return; }
+      if (tPause !== null) { pause += t - tPause; tPause = null; }
+      if (debut === null) debut = t;
+      const u = Math.min(1, (t - debut - pause) / duree);
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      const pt = trace.getPointAtLength(e * L);
+      g.setAttribute('transform', `translate(${pt.x},${pt.y})`);
+      if (u < 1) requestAnimationFrame(image);
+      else {
+        trace.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 600 }).onfinish = () => trace.remove();
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => g.remove();
+        fin();
+      }
+    }
+    requestAnimationFrame(image);
+  });
+}
+
+// =====================================================================================
+//  3) La file des étapes : chaque étape = un ou plusieurs messages + une explication
+// =====================================================================================
+const file = [];
+let occupe = false;
+const heure = () => new Date().toLocaleTimeString('fr-FR');
+
+function etape(messages, explication, apres) {
+  file.push({ messages, explication, apres });
+  if (!occupe) suivante();
+}
+async function suivante() {
+  const e = file.shift();
+  if (!e) { occupe = false; return; }
+  occupe = true;
+  const v0 = vitesse;
+  if (file.length > 25) vitesse = Math.max(vitesse, 4);           // rattraper le retard en direct
+  const m0 = e.messages[0];
+  if (m0) {
+    const c = COULEURS[m0.perf];
+    const plusieurs = e.messages.length > 1 ? ` <small>(×${e.messages.length})</small>` : '';
+    $('maintenant').innerHTML = `<span class="perf" style="background:${c}">${NOMS_COURTS[m0.perf] || m0.perf}</span>` +
+      `<span class="qui">${m0.de} → ${e.messages.length > 1 && m0.a.startsWith('place') ? 'les places' : m0.a}</span>${plusieurs}` +
+      `<p>${e.explication}</p>`;
+    for (const m of e.messages) {
+      compteurs[m.perf] = (compteurs[m.perf] || 0) + 1;
+      $('liste').insertAdjacentHTML('afterbegin', `<div><span class="p" style="background:${COULEURS[m.perf]}">${NOMS_COURTS[m.perf] || m.perf}</span>` +
+        `<span><b>${m.de}</b> → <b>${m.a}</b> · ${m.contenu || ''} <span style="color:#9aa0bd">${heure()}</span></span></div>`);
+    }
+    while ($('liste').children.length > 80) $('liste').lastChild.remove();
+    majCompteurs();
+    await Promise.all(e.messages.map((m) => animer(m.de, m.a, m.perf, m.etiquette, m.courbe || 0)));
+  }
+  if (e.apres) e.apres();
+  vitesse = v0;
+  if (pasAPas) await new Promise((r) => { attendreSuivant = r; });
+  setTimeout(suivante, 120 / vitesse);
+}
+const M = (de, a, perf, etiquette, contenu, courbe) => ({ de, a, perf, etiquette, contenu, courbe });
+
+// =====================================================================================
+//  4) Traduire une ligne du journal des agents en messages animés
+//     (ce sont les mêmes lignes que dans la console Java et la fenêtre)
+// =====================================================================================
+function libres() { return Object.keys(etatPlaces).map(Number).filter((k) => etatPlaces[k] === null); }
+
+let demandeAssistant = false;     // la prochaine voiture est créée à la demande de l'assistant
+let reponseMontree = false;       // la réponse INFORM de l'assistant a déjà été animée
+let prefsCourantes = '';          // préférences du dernier appel d'offres
+const court = (t, n = 26) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+
+function lireLigne(l) {
+  let m;
+  if ((m = l.match(/^\[manager\] Question transmise à l'assistant : « (.*) »/))) {
+    reponseMontree = false;
+    etape([M('gui', 'manager', 'GuiEvent', 'question', m[1], -40)],
+      `L'utilisateur écrit à l'assistant : « ${m[1]} ». L'interface envoie un GuiEvent au gestionnaire.`);
+    etape([M('manager', 'assistant', 'REQUEST', court(m[1]), 'question + état des 10 places (JSON)')],
+      'Le ParkingManagerAgent transmet la question au LLMManagerAgent (REQUEST), avec l\'état des places : l\'assistant n\'a pas d\'autre accès au parking.');
+  } else if ((m = l.match(/^\[assistant\] Intention : (\S+) ; préférences : (.*)\./))) {
+    const intention = m[1];
+    etape([M('assistant', 'rag', 'APPEL', 'recherche', 'KnowledgeBase.search(question)', 20)],
+      'Le LLMManagerAgent interroge le RAG : il retrouve les passages utiles du règlement, des tarifs et des services (TF-IDF).');
+    if (intention === 'reserver') {
+      etape([M('assistant', 'pathfinder', 'APPEL', 'distances A*', 'coût de chaque place libre', 60)],
+        `Intention comprise : réserver. Préférences : ${m[2]}. L'assistant classe les places libres compatibles (distances A*) et estime le prix.`);
+    } else {
+      etape([], `Intention comprise : ${intention}. L'assistant prépare une réponse à partir des passages du RAG.`);
+    }
+  } else if ((m = l.match(/^\[assistant\] LLM : (\d+) outil/))) {
+    etape([M('assistant', 'rag', 'APPEL', `LLM : ${m[1]} outil(s)`, 'boucle ReAct (tool calling)', 20)],
+      `Le LLM a raisonné en appelant ${m[1]} outil(s) : documentation (RAG), état du parking, prix, trajet A*…`);
+  } else if ((m = l.match(/^\[manager\] Réservation demandée par l'assistant \((.*)\)\./)) || (m = l.match(/^\[assistant\] Réponse envoyée au manager( avec une demande de réservation)?/))) {
+    const reserve = l.startsWith('[manager]') || !!m[1];
+    if (!reponseMontree) {
+      reponseMontree = true;
+      etape([M('assistant', 'manager', 'INFORM', reserve ? 'réponse + réserver' : 'réponse', 'réponse, raisonnement' + (reserve ? ', réserver=préférences' : ''))],
+        reserve ? 'L\'assistant répond (INFORM) avec son raisonnement et une demande de réservation. C\'est le ParkingManagerAgent qui gère réellement les places.'
+                : 'L\'assistant répond (INFORM) : le texte et son raisonnement s\'affichent dans la conversation.');
+    }
+    if (l.startsWith('[manager]')) demandeAssistant = true;
+  } else if ((m = l.match(/^\[(car-\d+)\] J'arrive/))) {
+    const car = m[1];
+    if (demandeAssistant) {
+      demandeAssistant = false;
+      etape([], `Le gestionnaire crée l'agent ${car} avec les préférences comprises par l'assistant.`, () => voiture(car));
+    } else {
+      etape([M('gui', 'manager', 'GuiEvent', 'Add a Car', 'clic : nouvelle voiture', -40)],
+        'Clic sur « Add a Car » : l\'interface envoie un GuiEvent au gestionnaire, qui crée un nouvel agent voiture.', () => voiture(car));
+    }
+    etape([M(car, 'df', 'REQUEST', 'search DF', 'qui offre « parking-manager » ?', 30)],
+      `${car} cherche le gestionnaire dans les pages jaunes (DF).`);
+    const pr = (l.match(/\(préférences : (.*)\)/) || [])[1];
+    etape([M(car, 'manager', 'REQUEST', pr ? 'place + préférences' : 'une place ?', pr ? 'préférences : ' + pr : 'je-cherche-une-place')],
+      `${car} demande une place au gestionnaire (protocole FIPA-Request)${pr ? ', avec ses préférences : ' + pr : ''}.`);
+  } else if ((m = l.match(/^\[manager\] Appel d'offres \(CFP\) à \d+ places pour (car-\d+)/))) {
+    prefsCourantes = (l.match(/\(préférences : (.*)\)/) || [])[1] || '';
+    etape(Array.from({ length: 10 }, (_, i) => M('manager', 'place-' + (i + 1), 'CFP', i === 4 ? 'qui est libre ?' : '', m[1] + (prefsCourantes ? ' ; ' + prefsCourantes : ''))),
+      `Contract Net : le gestionnaire envoie un appel d'offres (CFP) aux 10 places pour ${m[1]}${prefsCourantes ? ', avec les préférences (' + prefsCourantes + ')' : ''}.`);
+  } else if ((m = l.match(/^\[manager\] \d+ offres reçues\. Meilleure : place-(\d+) \((?:distance|coût) ([\d,.]+)\)/))) {
+    const k = +m[1];
+    const L = libres();
+    const pmrDemande = /PMR/.test(prefsCourantes);
+    const rep = [];
+    for (let i = 1; i <= 10; i++) {
+      const pmrInterdit = (i === 1 || i === 6) && !pmrDemande;
+      const libre = (L.includes(i) && !pmrInterdit) || i === k;
+      rep.push(M('place-' + i, 'manager', libre ? 'PROPOSE' : 'REFUSE', i === k ? `coût ${m[2]}` : '',
+        libre ? 'coût (A* + préférences)' : (L.includes(i) ? 'place-reservee-PMR' : 'place-non-libre')));
+    }
+    etape(rep, 'Chaque place libre calcule son coût (longueur du trajet A* + respect des préférences : type, proche entrée/sortie, prix) et répond PROPOSE. Les places prises — et les places PMR pour une demande non PMR — répondent REFUSE.');
+    const dec = rep.filter((r) => r.perf === 'PROPOSE').map((r) => {
+      const i = +r.de.slice(6);
+      return M('manager', r.de, i === k ? 'ACCEPT_PROPOSAL' : 'REJECT_PROPOSAL', i === k ? '🏆 c\'est toi !' : '', i === k ? 'offre retenue' : 'offre refusée');
+    });
+    etape(dec, `Le gestionnaire choisit le plus petit coût : place-${k} gagne (ACCEPT). Les autres places libres reçoivent REJECT.`);
+  } else if ((m = l.match(/^\[place-(\d+)\] Réservée pour (car-\d+)/))) {
+    const k = +m[1], car = m[2];
+    placeDe[car] = k;
+    etape([M('place-' + k, 'manager', 'INFORM', 'réservée', 'RESERVEE;' + car, 20)],
+      `place-${k} se réserve pour ${car} et le confirme au gestionnaire (INFORM).`, () => colorerPlace(k, 'reservee', car));
+  } else if ((m = l.match(/^\[manager\] (car-\d+) -> place-(\d+)(?: \((\w+), chemin A\* : (\d+) cases\))?/))) {
+    if (m[4]) {
+      etape([M('manager', 'pathfinder', 'APPEL', 'A* entrée → P' + m[2], 'PathFinder.aEtoile(entrée, place)', 30)],
+        `Le gestionnaire demande au PathFinder le trajet A* de l'entrée jusqu'à place-${m[2]} (${m[3]}) en évitant piliers et travaux : ${m[4]} cases.`);
+    }
+    etape([M('manager', m[1], 'INFORM', 'va à P' + m[2], 'place-' + m[2] + (m[4] ? ' ; chemin A* ' + m[4] + ' cases' : ''))],
+      `Le gestionnaire répond à ${m[1]} : « va à la place-${m[2]} »${m[4] ? ', avec le trajet A* à suivre' : ''}.`);
+  } else if ((m = l.match(/^\[place-(\d+)\] Occupée par (car-\d+)/))) {
+    const k = +m[1], car = m[2];
+    etape([M(car, 'place-' + k, 'REQUEST', 'je me gare', 'stationner', -30)], `${car} prévient place-${k} qu'elle se gare.`);
+    etape([M('place-' + k, car, 'INFORM', 'garée', 'garee', -30), M('place-' + k, 'manager', 'INFORM', 'OCCUPEE', 'OCCUPEE;' + car, 20)],
+      `place-${k} confirme : la voiture est garée. La place devient rouge (le gestionnaire est prévenu).`, () => colorerPlace(k, 'occupee', car));
+  } else if ((m = l.match(/^\[manager\] Demande de départ envoyée à (car-\d+)/))) {
+    etape([M('gui', 'manager', 'GuiEvent', 'Leave Parking', 'clic : départ de ' + m[1], -40)],
+      `Clic sur « Leave Parking » : l'interface envoie un GuiEvent au gestionnaire.`);
+    etape([M('manager', m[1], 'REQUEST', 'départ', 'veuillez-partir')], `Le gestionnaire demande à ${m[1]} de partir.`);
+    etape([M(m[1], 'manager', 'AGREE', 'd\'accord', '', 30)], `${m[1]} accepte (AGREE).`);
+  } else if ((m = l.match(/^\[(car-\d+)\] Je pars après (\d+) min/))) {
+    etape([M(m[1], 'payment', 'REQUEST', `prix ${m[2]} min ?`, m[2] + ' minutes', -40)],
+      `${m[1]} demande son prix à la caisse pour ${m[2]} minutes.`);
+  } else if ((m = l.match(/^\[payment\] (car-\d+) : (\d+) min -> ([\d,.]+) DT/))) {
+    etape([M('payment', m[1], 'INFORM', m[3] + ' DT', m[3] + ' DT', -40)],
+      `La caisse calcule : ${m[2]} min → ${m[3]} DT (prix par quart d'heure commencé, selon le type de place).`);
+  } else if ((m = l.match(/^\[(car-\d+)\] Je paie/))) {
+    const k = placeDe[m[1]];
+    if (k) etape([M(m[1], 'place-' + k, 'REQUEST', 'je pars', 'depart', -30)], `${m[1]} prévient place-${k} qu'elle s'en va.`);
+  } else if ((m = l.match(/^\[place-(\d+)\] (car-\d+) est partie/))) {
+    const k = +m[1], car = m[2];
+    etape([M('place-' + k, car, 'INFORM', 'libérée', 'liberee', -30), M('place-' + k, 'manager', 'INFORM', 'LIBRE', 'LIBRE', 20)],
+      `place-${k} est de nouveau libre : elle redevient verte et prévient le gestionnaire.`, () => colorerPlace(k, null));
+  } else if ((m = l.match(/^\[manager\] (car-\d+) a quitté place-(\d+) et payé ([\d.,]+) DT/))) {
+    const car = m[1];
+    etape([M(car, 'manager', 'INFORM', 'payé ' + m[3] + ' DT', 'place-' + m[2] + ';' + m[3])],
+      `${car} informe le gestionnaire de son paiement, puis l'agent voiture disparaît (doDelete).`, () => supprimerVoiture(car));
+  } else if ((m = l.match(/^\[manager\] Aucune offre : parking complet pour (car-\d+)/))) {
+    etape(Array.from({ length: 10 }, (_, i) => M('place-' + (i + 1), 'manager', 'REFUSE', i === 4 ? 'prise' : '', 'place-non-libre')),
+      'Toutes les places sont prises : elles répondent toutes REFUSE.');
+    etape([M('manager', m[1], 'REFUSE', 'complet', 'complet')],
+      `Aucune offre : le gestionnaire répond REFUSE « complet » à ${m[1]}, qui repart.`, () => supprimerVoiture(m[1]));
+  }
+}
+
+// =====================================================================================
+//  5a) Mode DIRECT : on lit le journal de la vraie simulation JADE (api/etat)
+// =====================================================================================
+let dernier = null;
+async function direct() {
+  try {
+    const r = await fetch('api/etat', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    if (dernier === null) {                         // première lecture : état actuel, sans rejouer l'historique
+      d.places.forEach((p, i) => colorerPlace(i + 1, p.voiture ? 'occupee' : null, p.voiture));
+      d.places.forEach((p, i) => { if (p.voiture) { voiture(p.voiture); placeDe[p.voiture] = i + 1; } });
+      dernier = d.journalNumero;
+    } else if (d.journalNumero > dernier) {
+      const n = Math.min(d.journal.length, d.journalNumero - dernier);
+      d.journal.slice(d.journal.length - n).forEach(lireLigne);
+      dernier = d.journalNumero;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// =====================================================================================
+//  5b) Mode DÉMO : un petit scénario qui produit les mêmes lignes que les agents Java
+// =====================================================================================
+let n = 0;
+const garees = [];
+function scenario() {
+  if (file.length > 2 || occupe) return;
+  const prises = Object.values(etatPlaces).filter((e) => e !== null).length;
+  const ajouter = garees.length < 3 || (prises < 10 && Math.random() < 0.55) || (prises === 10 && Math.random() < 0.3);
+  if (ajouter) {
+    n++;
+    const car = 'car-' + n;
+    const L = libres();
+    const viaAssistant = n % 3 === 2 && L.some((k) => k === 5 || k === 10);
+    let prefs = '';
+    if (viaAssistant) {
+      prefs = 'place électrique (borne de recharge), proche de la sortie, 2 h';
+      lireLigne('[manager] Question transmise à l\'assistant : « Je veux une place électrique près de la sortie pour 2 heures »');
+      lireLigne(`[assistant] Intention : reserver ; préférences : ${prefs}.`);
+      lireLigne(`[manager] Réservation demandée par l'assistant (${prefs}).`);
+    }
+    lireLigne(`[${car}] J'arrive et je demande une place au manager${prefs ? ' (préférences : ' + prefs + ')' : ''}.`);
+    lireLigne(`[manager] Appel d'offres (CFP) à 10 places pour ${car}${prefs ? ' (préférences : ' + prefs + ')' : ''}.`);
+    const sansPmr = L.filter((k) => k !== 1 && k !== 6);
+    if (!sansPmr.length) { lireLigne(`[manager] Aucune offre : parking complet pour ${car}.`); return; }
+    const k = viaAssistant ? (L.includes(5) ? 5 : 10) : Math.min(...sansPmr);
+    etatPlaces[k] = 'reservee';                        // pour le tirage suivant (la couleur suit l'animation)
+    lireLigne(`[manager] ${sansPmr.length} offres reçues. Meilleure : place-${k} (coût ${k * 2},0).`);
+    lireLigne(`[place-${k}] Réservée pour ${car}`);
+    lireLigne(`[manager] ${car} -> place-${k} (${viaAssistant ? 'ELECTRIQUE' : 'STANDARD'}, chemin A* : ${4 + 2 * ((k - 1) % 5)} cases)`);
+    lireLigne(`[place-${k}] Occupée par ${car}`);
+    garees.push([car, k, Date.now()]);
+  } else {
+    const [car, k, t] = garees.splice(Math.floor(Math.random() * garees.length), 1)[0];
+    const min = Math.max(1, Math.round((Date.now() - t) / 1000));
+    const prix = (Math.max(1, Math.ceil(min / 15)) * 0.5).toFixed(3).replace('.', ',');
+    lireLigne(`[manager] Demande de départ envoyée à ${car}.`);
+    lireLigne(`[${car}] Je pars après ${min} min : je demande mon prix à la caisse.`);
+    lireLigne(`[payment] ${car} : ${min} min -> ${prix} DT`);
+    lireLigne(`[${car}] Je paie ${prix} DT.`);
+    lireLigne(`[place-${k}] ${car} est partie : place LIBRE`);
+    lireLigne(`[manager] ${car} a quitté place-${k} et payé ${prix} DT.`);
+    etatPlaces[k] = null;
+  }
+}
+
+// =====================================================================================
+//  6) Démarrage : direct si la simulation JADE répond, sinon démo
+// =====================================================================================
+for (let k = 1; k <= 10; k++) colorerPlace(k, null);
+(async function demarrer() {
+  const live = location.protocol.startsWith('http') && await direct();
+  if (live) {
+    $('mode').className = 'mode live';
+    $('mode').textContent = '● En direct (simulation JADE)';
+    $('lienLive').style.display = '';
+    $('ajouter').onclick = () => fetch('api/ajouter');
+    setInterval(direct, 400);
+  } else {
+    $('mode').className = 'mode demo';
+    $('mode').textContent = '● Démo (scénario)';
+    setInterval(scenario, 500);
+  }
+})();
+
+// ------------------------------------------------------------------ boutons
+$('pause').onclick = () => { enPause = !enPause; $('pause').textContent = enPause ? '▶ Lecture' : '⏸ Pause'; };
+$('vitesse').onchange = (e) => { vitesse = +e.target.value; };
+$('pas').onclick = () => {
+  pasAPas = !pasAPas;
+  $('pas').classList.toggle('on', pasAPas);
+  $('suivant').style.display = pasAPas ? '' : 'none';
+  if (!pasAPas && attendreSuivant) { attendreSuivant(); attendreSuivant = null; }
+};
+$('suivant').onclick = () => { if (attendreSuivant) { attendreSuivant(); attendreSuivant = null; } };
+document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); $('suivant').click(); } });
+</script>
+</body>
+</html>

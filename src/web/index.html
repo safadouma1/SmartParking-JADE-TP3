@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>Smart Parking 3D – JADE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/" } }
+</script>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- Panneau de gauche : titre, compteurs, boutons -->
+<div class="card" id="left">
+  <h1>🚗 Smart Parking <span>3D</span></h1>
+  <div class="legend"><i class="dot free"></i> libre &nbsp; <i class="dot busy"></i> occupée &nbsp; <i class="dot astar"></i> trajet A*</div>
+  <div class="muted small">♿ PMR : P1, P6 · ⚡ électrique : P5, P10 · ☂ couverte : P4, P7, P8</div>
+  <div id="tarif" class="muted">Tarif : en attente de la caisse…</div>
+  <div class="kpis">
+    <div><b id="kFree">10</b><small>libres</small></div>
+    <div><b id="kBusy">0</b><small>occupées</small></div>
+    <div><b id="kTotal">0,000</b><small>DT encaissés</small></div>
+  </div>
+  <button id="btnAdd" class="primary">➕ Ajouter une voiture</button>
+  <div class="row">
+    <select id="selCar"><option value="">— voiture garée —</option></select>
+    <button id="btnLeave">🚪 Quitter le parking</button>
+  </div>
+  <div class="muted small">Astuce : cliquez sur une voiture garée pour la sélectionner.</div>
+  <div class="row">
+    <button id="btnView" class="ghost">🎥 Changer de vue</button>
+    <button id="btnAuto" class="ghost">⏯ Démo auto : non</button>
+  </div>
+  <div class="row"><button class="ghost" onclick="window.open('architecture.html','_blank')">🏗️ Architecture dynamique (messages en direct)</button></div>
+</div>
+
+<!-- Panneau de droite : paiements -->
+<div class="card" id="right">
+  <h2>💰 Paiements</h2>
+  <table>
+    <thead><tr><th>Voiture</th><th>Place</th><th>Durée</th><th>Prix</th></tr></thead>
+    <tbody id="pay"></tbody>
+  </table>
+</div>
+
+<!-- Assistant IA (LLMManagerAgent + RAG) -->
+<div class="card" id="chat">
+  <h2>🤖 Assistant IA <span id="chatMode" class="muted small"></span></h2>
+  <div id="chatList"></div>
+  <div class="chips">
+    <button class="chip">Je veux une place électrique près de la sortie pour 2 heures</button>
+    <button class="chip">Il me faut une place à l'ombre pour 45 min</button>
+    <button class="chip">Quels sont les tarifs ?</button>
+  </div>
+  <form id="chatForm" class="row"><input id="chatInput" placeholder="Votre demande…" autocomplete="off"><button class="primary2">Envoyer</button></form>
+</div>
+
+<!-- En bas : journal des agents -->
+<div class="card" id="log">
+  <h2>📜 Journal des agents (messages JADE)</h2>
+  <div id="logList"></div>
+</div>
+
+<div id="offline" class="hidden">Connexion perdue avec la simulation JADE… relancez <code>.\run3d.bat</code></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
